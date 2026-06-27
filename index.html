@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ko">
+ <head><script src="/_sdk/telemetry_sdk.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>조선 시대 퀴즈</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&amp;display=swap" rel="stylesheet">
+  <style>
+        body { font-family: 'Noto Sans KR', sans-serif; }
+        .choice-btn { transition: all 0.2s; }
+        .choice-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+        .choice-btn.selected { ring: 3px; }
+        .choice-btn.correct { background: #059669 !important; color: white !important; border-color: #059669 !important; }
+        .choice-btn.wrong { background: #dc2626 !important; color: white !important; border-color: #dc2626 !important; }
+        .fade-in { animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js" type="text/javascript"></script>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+  <script src="/_sdk/resizing_sdk.js" type="text/javascript"></script>
+ </head>
+ <body data-template-id="__page-root" class="min-h-screen">
+  <header class="relative h-48 overflow-hidden"><img data-template-id="hero-image" class="canva-image w-full h-full object-cover" loading="lazy">
+   <div class="absolute inset-0 bg-black/50 flex items-center justify-center">
+    <h1 data-template-id="quiz-title" class="canva-text text-white text-center font-bold drop-shadow-lg"></h1>
+   </div>
+  </header>
+  <main class="max-w-2xl mx-auto p-6"><!-- Progress -->
+   <div id="progress-area" class="mb-6">
+    <div class="flex justify-between items-center mb-2"><span data-template-id="progress-label" class="canva-text text-sm font-medium"></span> <span id="progress-text" class="text-sm font-medium text-gray-600"></span>
+    </div>
+    <div class="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
+     <div id="progress-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width:10%"></div>
+    </div>
+   </div><!-- Quiz Area -->
+   <div id="quiz-area" class="fade-in">
+    <div data-template-id="question-box" class="canva-card rounded-2xl p-6 mb-6 shadow-md">
+     <p id="question-text" class="text-lg font-medium text-gray-900 leading-relaxed"></p>
+    </div>
+    <div id="choices" class="grid gap-3"></div>
+    <div id="feedback" class="mt-4 p-4 rounded-xl text-center font-medium hidden"></div><button id="next-btn" class="mt-6 w-full py-3 rounded-xl font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition hidden" onclick="nextQuestion()">다음 문제</button>
+   </div><!-- Result -->
+   <div id="result-area" class="hidden text-center fade-in">
+    <div data-template-id="result-box" class="canva-card rounded-2xl p-8 shadow-md">
+     <p class="text-6xl mb-4">🎉</p>
+     <h2 data-template-id="result-title" class="canva-text font-bold mb-2"></h2>
+     <p id="score-text" class="text-2xl font-bold text-emerald-600 mb-4"></p>
+     <p id="score-detail" class="text-gray-600 mb-6"></p><button data-template-id="restart-btn" class="canva-button px-8 py-3 rounded-xl font-bold text-white transition hover:opacity-90" onclick="restartQuiz()"></button>
+    </div>
+   </div>
+  </main>
+  <script src="/_sdk/editing_sdk.js"></script>
+  <script>
+    const questions = [
+        { q: "조선을 건국한 인물은 누구인가요?", choices: ["이성계", "왕건", "정도전", "세종대왕"], answer: 0 },
+        { q: "조선의 수도는 어디였나요?", choices: ["개경", "평양", "한양", "부산"], answer: 2 },
+        { q: "훈민정음을 창제한 왕은 누구인가요?", choices: ["태조", "태종", "세종", "성종"], answer: 2 },
+        { q: "조선 시대 신분 제도에서 가장 높은 신분은?", choices: ["양인", "상민", "양반", "천민"], answer: 2 },
+        { q: "임진왜란 때 거북선으로 왜적을 물리친 장군은?", choices: ["권율", "이순신", "김시민", "곽재우"], answer: 1 },
+        { q: "조선 시대 과거 시험의 목적은?", choices: ["군인 선발", "관리 선발", "상인 선발", "농민 선발"], answer: 1 },
+        { q: "조선의 기본 법전인 '경국대전'을 완성한 왕은?", choices: ["세조", "성종", "세종", "태종"], answer: 1 },
+        { q: "조선 시대 백성에게 토지를 나눠주는 제도는?", choices: ["과전법", "균역법", "대동법", "영정법"], answer: 0 },
+        { q: "병자호란 때 조선을 침략한 나라는?", choices: ["일본", "청나라", "명나라", "몽골"], answer: 1 },
+        { q: "조선 후기 실학을 대표하는 학자로 '목민심서'를 쓴 사람은?", choices: ["이이", "이황", "정약용", "박지원"], answer: 2 }
+    ];
+
+    let current = 0, score = 0, answered = false;
+
+    function renderQuestion() {
+        answered = false;
+        const q = questions[current];
+        document.getElementById('question-text').textContent = `Q${current+1}. ${q.q}`;
+        document.getElementById('progress-text').textContent = `${current+1} / ${questions.length}`;
+        document.getElementById('progress-bar').style.width = `${((current+1)/questions.length)*100}%`;
+        document.getElementById('feedback').classList.add('hidden');
+        document.getElementById('next-btn').classList.add('hidden');
+
+        const container = document.getElementById('choices');
+        container.innerHTML = '';
+        q.choices.forEach((c, i) => {
+            const btn = document.createElement('button');
+            btn.className = 'choice-btn w-full text-left p-4 rounded-xl border-2 border-gray-200 bg-white font-medium text-gray-800 hover:border-emerald-400';
+            btn.textContent = c;
+            btn.onclick = () => selectAnswer(i, btn);
+            container.appendChild(btn);
+        });
+    }
+
+    function selectAnswer(idx, btn) {
+        if (answered) return;
+        answered = true;
+        const correct = questions[current].answer;
+        const btns = document.querySelectorAll('.choice-btn');
+        btns.forEach(b => b.disabled = true);
+        btns[correct].classList.add('correct');
+
+        const feedback = document.getElementById('feedback');
+        if (idx === correct) {
+            score++;
+            btn.classList.add('correct');
+            feedback.textContent = '✅ 정답입니다!';
+            feedback.className = 'mt-4 p-4 rounded-xl text-center font-medium bg-emerald-50 text-emerald-700';
+        } else {
+            btn.classList.add('wrong');
+            feedback.textContent = '❌ 틀렸습니다. 정답: ' + questions[current].choices[correct];
+            feedback.className = 'mt-4 p-4 rounded-xl text-center font-medium bg-red-50 text-red-700';
+        }
+        feedback.classList.remove('hidden');
+        document.getElementById('next-btn').classList.remove('hidden');
+        document.getElementById('next-btn').textContent = current < questions.length - 1 ? '다음 문제' : '결과 보기';
+    }
+
+    function nextQuestion() {
+        current++;
+        if (current >= questions.length) {
+            document.getElementById('quiz-area').classList.add('hidden');
+            document.getElementById('progress-area').classList.add('hidden');
+            const result = document.getElementById('result-area');
+            result.classList.remove('hidden');
+            document.getElementById('score-text').textContent = `${score} / ${questions.length}`;
+            document.getElementById('score-detail').textContent = score >= 8 ? '훌륭해요! 조선 시대 박사!' : score >= 5 ? '잘했어요! 조금만 더 공부해봐요.' : '다시 한번 도전해봐요!';
+        } else {
+            document.getElementById('quiz-area').classList.add('fade-in');
+            renderQuestion();
+        }
+    }
+
+    function restartQuiz() {
+        current = 0; score = 0;
+        document.getElementById('result-area').classList.add('hidden');
+        document.getElementById('quiz-area').classList.remove('hidden');
+        document.getElementById('progress-area').classList.remove('hidden');
+        renderQuestion();
+    }
+
+    renderQuestion();
+    </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a128213fd611ea31',t:'MTc4MjYwMTg3Ni4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
